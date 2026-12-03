@@ -1,0 +1,19 @@
+{
+  "name": "lessonlattice",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.4",
+    "typescript": "5.9.3",
+    "vite": "7.2.2"
+  }
+}
