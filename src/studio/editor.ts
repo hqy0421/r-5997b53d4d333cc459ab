@@ -1,5 +1,6 @@
-import { newOutcome, newQuestion, question, routes, type Exercise, type Outcome, type Question } from '../graph/model.ts'
+import { newOutcome, newQuestion, question, routes, type Exercise, type NodeId, type Outcome, type Question } from '../graph/model.ts'
 import { checkExercise } from '../graph/validate.ts'
+import { prerequisiteGroupsOf } from '../graph/prerequisites.ts'
 import { button, el, errorText, field, input, select, status } from '../ui.ts'
 import { renderMap } from './map.ts'
 
@@ -61,7 +62,9 @@ function renderNode(
   entry.disabled = draft.entry === node.id
   const remove = button('删除问题', () => {
     const hasReferences = draft.nodes.some((other) => other.id !== node.id &&
-      (other.prerequisites.includes(node.id) || routes(other).some((rule) => rule.next === node.id)))
+      (other.prerequisites.includes(node.id)
+        || prerequisiteGroupsOf(other).some((group) => group.includes(node.id))
+        || routes(other).some((rule) => rule.next === node.id)))
     if (hasReferences) {
       message.textContent = '请先解除指向该题的分支及先修引用。'
       return
@@ -73,27 +76,85 @@ function renderNode(
   const actions = el('div', 'actions')
   actions.append(entry, remove)
   section.append(actions)
-  const prerequisites = el('fieldset')
-  prerequisites.append(el('legend', '', '先修题'))
-  for (const other of draft.nodes) {
-    if (other.id === node.id) continue
-    const check = el('input')
-    check.type = 'checkbox'
-    check.checked = node.prerequisites.includes(other.id)
-    check.addEventListener('change', () => {
-      node.prerequisites = check.checked ? [...node.prerequisites, other.id] : node.prerequisites.filter((id) => id !== other.id)
-      redrawMap()
-    })
-    const label = el('label', 'checkbox')
-    label.append(check, document.createTextNode(other.title || '未命名问题'))
-    prerequisites.append(label)
-  }
-  section.append(prerequisites)
+  section.append(renderPrerequisiteGroups(draft, node, redrawMap, refresh))
   for (const rule of routes(node)) {
     section.append(renderOutcome(draft, node, rule, refresh, redrawMap))
   }
   section.append(button('添加答案类别', () => { node.outcomes.push(newOutcome()); refresh() }))
   return section
+}
+
+/**
+ * 替代先修组编辑器：每个组是一组必须全部完成的先修题，
+ * 配置多个组后，学习者完成任意一组即可进入本题（汇合题）。
+ */
+function renderPrerequisiteGroups(
+  draft: Exercise, node: Question, redrawMap: () => void, refresh: () => void,
+): HTMLElement {
+  const fieldset = el('fieldset', 'prereq-editor')
+  fieldset.append(el('legend', '', '替代先修（汇合路线）'))
+  fieldset.append(el('p', 'secondary', '同一组内的先修题必须全部完成；配置多组时，完成任意一组即可进入本题。'))
+  const groupsBox = el('div', 'prereq-groups')
+
+  // 把当前生效的先修（可能来自旧版扁平 prerequisites）落为显式组结构。
+  const materialize = (): NodeId[][] => {
+    const groups = prerequisiteGroupsOf(node).map((group) => group.slice())
+    node.prerequisiteGroups = groups
+    node.prerequisites = []
+    return groups
+  }
+
+  const renderGroup = (group: NodeId[], index: number) => {
+    const groupBox = el('div', 'prereq-group')
+    const head = el('div', 'prereq-group-head')
+    head.append(el('strong', '', '第 ' + (index + 1) + ' 组 · 组内全部完成'))
+    head.append(button('删除本组', () => {
+      const groups = materialize()
+      groups.splice(index, 1)
+      if (groups.length > 0) node.prerequisiteGroups = groups
+      else delete node.prerequisiteGroups
+      refresh()
+    }))
+    groupBox.append(head)
+    const checks = el('div', 'prereq-checks')
+    for (const other of draft.nodes) {
+      if (other.id === node.id) continue
+      const check = el('input')
+      check.type = 'checkbox'
+      check.checked = group.includes(other.id)
+      check.addEventListener('change', () => {
+        const groups = materialize()
+        while (groups.length <= index) groups.push([])
+        const selected = new Set(groups[index])
+        if (check.checked) selected.add(other.id)
+        else selected.delete(other.id)
+        // 按地图中的问题顺序排列，保证检查提示与消息稳定。
+        groups[index] = draft.nodes.map((candidate) => candidate.id).filter((id) => selected.has(id))
+        node.prerequisiteGroups = groups
+        redrawMap()
+      })
+      const label = el('label', 'checkbox')
+      label.append(check, document.createTextNode(other.title || '未命名问题'))
+      checks.append(label)
+    }
+    groupBox.append(checks)
+    groupsBox.append(groupBox)
+  }
+
+  const initialGroups = prerequisiteGroupsOf(node)
+  if (initialGroups.length === 0) {
+    groupsBox.append(el('p', 'secondary', '尚未配置先修组：所有到达本题的路线都可以直接进入。'))
+  } else {
+    initialGroups.forEach(renderGroup)
+  }
+  fieldset.append(groupsBox)
+  fieldset.append(button('添加替代先修组', () => {
+    const groups = materialize()
+    groups.push([])
+    node.prerequisiteGroups = groups
+    refresh()
+  }, 'prereq-add'))
+  return fieldset
 }
 
 function renderOutcome(draft: Exercise, node: Question, rule: Outcome, refresh: () => void, redrawMap: () => void) {

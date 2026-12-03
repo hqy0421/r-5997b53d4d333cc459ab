@@ -50,8 +50,11 @@ export function renderSession(session: Session, leave: () => void) {
         session.attempt = next
         show(true)
       } catch (error) {
+        // 缺先修等校验错误不会提交新尝试：此前步骤与累计分数保留，
+        // 当前题的表单仍在，聚焦输入框即可改选答案重新作答。
         live.textContent = errorText(error)
         submit.disabled = false
+        response.focus()
       }
     })
     content.append(heading, el('p', 'prompt', node.prompt), form)

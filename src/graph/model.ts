@@ -14,7 +14,13 @@ export interface Question {
   id: NodeId
   title: string
   prompt: string
+  /** 旧版简单先修：列表中的题必须全部完成（等价于只有一个先修组）。 */
   prerequisites: NodeId[]
+  /**
+   * 替代先修组：每组内部的题必须全部完成，完成任意一组即可进入本题。
+   * 配置后以该字段为准；缺省/为空时回退到 `prerequisites`。
+   */
+  prerequisiteGroups?: NodeId[][]
   outcomes: Outcome[]
   fallback: Outcome
 }
@@ -48,8 +54,19 @@ export function newOutcome(): Outcome {
 
 export function newQuestion(): Question {
   return {
-    id: crypto.randomUUID(), title: '新问题', prompt: '', prerequisites: [],
+    id: crypto.randomUUID(), title: '新问题', prompt: '', prerequisites: [], prerequisiteGroups: [],
     outcomes: [newOutcome()],
     fallback: { id: 'fallback', label: '其他答案', aliases: [], points: 0, feedback: '请检查思路。', next: null },
   }
 }
+
+export {
+  prerequisiteGroupsOf,
+  prerequisitesSatisfied,
+  isGroupComplete,
+  missingPrerequisitesByGroup,
+  formatRouteChain,
+  formatRouteIdChain,
+  formatUnmetRouteIssue,
+  formatUnmetPrerequisiteError,
+} from './prerequisites.ts'

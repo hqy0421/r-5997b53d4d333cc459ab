@@ -1,3 +1,4 @@
+import { prerequisiteGroupsOf } from '../graph/prerequisites.ts'
 import { routes, type Exercise } from '../graph/model.ts'
 import { button, el } from '../ui.ts'
 
@@ -14,8 +15,17 @@ export function renderMap(draft: Exercise, selected: string, pick: (id: string) 
     choice.setAttribute('aria-pressed', String(node.id === selected))
     card.append(choice)
     if (node.id === draft.entry) card.append(el('span', 'entry-mark', '起始题'))
-    if (node.prerequisites.length) {
-      card.append(el('p', 'secondary', '先修 · ' + node.prerequisites.map((id) => names.get(id) ?? id).join('、')))
+    const allGroups = prerequisiteGroupsOf(node)
+    const visibleGroups = allGroups
+      .map((group, index) => ({ group, index }))
+      .filter(({ group }) => group.length > 0)
+    if (visibleGroups.length) {
+      const groupText = visibleGroups.map(({ group, index }) => {
+        const members = group.map((id) => names.get(id) ?? id).join('、')
+        return allGroups.length > 1 ? '第 ' + (index + 1) + ' 组（' + members + '）' : members
+      }).join(' 或 ')
+      card.append(el('p', 'secondary',
+        '先修 · ' + groupText + (allGroups.length > 1 ? ' · 满足任意一组即可进入' : ' · 组内全部完成')))
     }
     const links = el('ul', 'routes')
     for (const rule of routes(node)) {

@@ -69,6 +69,14 @@ legend { font-weight: 650; }
 .rule button, .session > button { justify-self: start; }
 .checkbox { display: flex; align-items: center; gap: .4rem; padding: .24rem 0; }
 .checkbox input { width: auto; }
+.prereq-editor { display: grid; gap: .6rem; padding: .8rem; }
+.prereq-editor > .secondary { margin: 0; }
+.prereq-groups { display: grid; gap: .6rem; }
+.prereq-group { border: 1px dashed var(--border); border-radius: .55rem; padding: .65rem .75rem; background: #f5f7ef; display: grid; gap: .4rem; }
+.prereq-group-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.prereq-group-head button { padding: .2rem .55rem; font-size: .86rem; }
+.prereq-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0 .75rem; }
+.prereq-add { justify-self: start; }
 .status { color: #913d1b; }
 .library h2 { margin-bottom: .7rem; }
 .record { display: flex; gap: .75rem; justify-content: space-between; align-items: center; flex-wrap: wrap; }
